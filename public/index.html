@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkCurto — Encurtador de URLs</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50:  '#f0f4ff',
+              100: '#e0eaff',
+              200: '#c7d7fd',
+              300: '#a5bbfb',
+              400: '#8196f8',
+              500: '#6271f1',
+              600: '#4f56e5',
+              700: '#4044ca',
+              800: '#3538a3',
+              900: '#303481',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    [x-cloak] { display: none !important; }
+    .toast-enter { animation: slideIn 0.3s ease-out; }
+    .toast-leave { animation: slideOut 0.3s ease-in forwards; }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to   { transform: translateX(0);    opacity: 1; }
+    }
+    @keyframes slideOut {
+      from { transform: translateX(0);    opacity: 1; }
+      to   { transform: translateX(100%); opacity: 0; }
+    }
+    .truncate-url { max-width: 280px; }
+    @media (max-width: 640px) { .truncate-url { max-width: 160px; } }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-gray-800">
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+        </div>
+        <span class="text-xl font-bold text-gray-900">LinkCurto</span>
+        <span class="hidden sm:inline text-xs bg-brand-100 text-brand-700 px-2 py-0.5 rounded-full font-medium">Pro</span>
+      </div>
+      <div class="flex items-center gap-2 text-sm text-gray-500">
+        <span class="w-2 h-2 bg-green-400 rounded-full inline-block"></span>
+        <span id="status-text">Sistema ativo</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Stats Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+      <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">Total de Links</p>
+        <p id="stat-total" class="text-2xl font-bold text-gray-900 mt-1">—</p>
+      </div>
+      <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">Total de Cliques</p>
+        <p id="stat-clicks" class="text-2xl font-bold text-brand-600 mt-1">—</p>
+      </div>
+      <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">Links 301</p>
+        <p id="stat-301" class="text-2xl font-bold text-gray-900 mt-1">—</p>
+      </div>
+      <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">Links 302</p>
+        <p id="stat-302" class="text-2xl font-bold text-gray-900 mt-1">—</p>
+      </div>
+    </div>
+
+    <!-- Create Form -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm mb-8">
+      <div class="px-6 py-4 border-b border-gray-100">
+        <h2 class="text-base font-semibold text-gray-900 flex items-center gap-2">
+          <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          Criar Novo Link Curto
+        </h2>
+      </div>
+      <div class="p-6">
+        <form id="create-form" class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div class="sm:col-span-5">
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              URL de Destino <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="input-destination"
+              type="url"
+              placeholder="https://minhapaginadevendas.com/produto"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
+              required
+            />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              Slug Personalizado <span class="text-red-500">*</span>
+            </label>
+            <div class="flex items-center border border-gray-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-transparent transition">
+              <span class="bg-gray-50 px-2 py-2.5 text-xs text-gray-400 border-r border-gray-300 whitespace-nowrap">/</span>
+              <input
+                id="input-slug"
+                type="text"
+                placeholder="meu-produto-01"
+                class="flex-1 px-3 py-2.5 text-sm focus:outline-none bg-white"
+                required
+              />
+            </div>
+            <p class="text-xs text-gray-400 mt-1">Letras, números, hífens e underscores</p>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Tipo de Redirect</label>
+            <select
+              id="input-redirect"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition bg-white"
+            >
+              <option value="302" selected>302 — Temporário</option>
+              <option value="301">301 — Permanente</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 flex items-end">
+            <button
+              type="submit"
+              id="btn-create"
+              class="w-full bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold py-2.5 px-4 rounded-lg text-sm transition flex items-center justify-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+              </svg>
+              Criar Link
+            </button>
+          </div>
+        </form>
+
+        <!-- Redirect Info -->
+        <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <p class="text-xs text-blue-700">
+            <strong>Dica para Facebook Ads:</strong>
+            Use <strong>302 (Temporário)</strong> para campanhas ativas — permite trocar o destino sem perder o histórico.
+            Use <strong>301 (Permanente)</strong> apenas quando o destino for definitivo, pois o Facebook pode cachear o link.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Links Table -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+      <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between gap-4 flex-wrap">
+        <h2 class="text-base font-semibold text-gray-900 flex items-center gap-2">
+          <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+          </svg>
+          Meus Links
+        </h2>
+        <div class="flex items-center gap-3">
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Buscar por slug ou URL..."
+            class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition w-56"
+            oninput="filterLinks()"
+          />
+          <button
+            onclick="loadLinks()"
+            class="text-gray-500 hover:text-brand-600 transition p-2 rounded-lg hover:bg-gray-100"
+            title="Atualizar lista"
+          >
+            <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Table Desktop -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-gray-50 border-b border-gray-100">
+              <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Link Curto</th>
+              <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Destino</th>
+              <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Tipo</th>
+              <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Cliques</th>
+              <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Criado em</th>
+              <th class="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="links-tbody">
+            <tr>
+              <td colspan="6" class="text-center py-12 text-gray-400">
+                <div class="flex flex-col items-center gap-2">
+                  <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                      d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                  </svg>
+                  <span class="text-sm">Carregando links...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal de Edição -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeEditModal()"></div>
+    <div class="relative z-10 flex items-center justify-center min-h-screen p-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+        <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-semibold text-gray-900">Editar Link</h3>
+            <p class="text-sm text-gray-500 mt-0.5">O slug permanece inalterado para não quebrar campanhas ativas.</p>
+          </div>
+          <button onclick="closeEditModal()" class="text-gray-400 hover:text-gray-600 transition p-1">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="p-6 space-y-4">
+          <input type="hidden" id="edit-id" />
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Link Curto (não editável)</label>
+            <div class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5">
+              <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span id="edit-slug-display" class="text-sm text-gray-500 font-mono"></span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              Nova URL de Destino <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="edit-destination"
+              type="url"
+              placeholder="https://nova-pagina-de-vendas.com/produto"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
+              required
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Tipo de Redirect</label>
+            <select
+              id="edit-redirect"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition bg-white"
+            >
+              <option value="302">302 — Temporário (recomendado para Ads)</option>
+              <option value="301">301 — Permanente</option>
+            </select>
+          </div>
+          <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <p class="text-xs text-amber-700">
+              <strong>Atenção:</strong> Ao trocar o destino, o link curto continua funcionando normalmente.
+              Todos os cliques anteriores são preservados.
+            </p>
+          </div>
+        </div>
+        <div class="px-6 py-4 border-t border-gray-100 flex gap-3 justify-end">
+          <button
+            onclick="closeEditModal()"
+            class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
+          >
+            Cancelar
+          </button>
+          <button
+            onclick="saveEdit()"
+            id="btn-save-edit"
+            class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            Salvar Alterações
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação de Exclusão -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeDeleteModal()"></div>
+    <div class="relative z-10 flex items-center justify-center min-h-screen p-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm">
+        <div class="p-6 text-center">
+          <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-semibold text-gray-900 mb-2">Remover Link</h3>
+          <p class="text-sm text-gray-500 mb-1">Tem certeza que deseja remover o link:</p>
+          <p id="delete-slug-display" class="text-sm font-mono font-semibold text-red-600 mb-4"></p>
+          <p class="text-xs text-gray-400">Esta ação não pode ser desfeita. Todos os cliques serão perdidos.</p>
+        </div>
+        <div class="px-6 pb-6 flex gap-3">
+          <button
+            onclick="closeDeleteModal()"
+            class="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
+          >
+            Cancelar
+          </button>
+          <button
+            onclick="confirmDelete()"
+            id="btn-confirm-delete"
+            class="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition"
+          >
+            Sim, remover
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─── Estado Global ─────────────────────────────────────────────────────────
+    let allLinks = [];
+    let deleteTargetId = null;
+    const BASE_URL = window.location.origin;
+
+    // ─── Inicialização ─────────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      loadLinks();
+      checkUrlParams();
+
+      // Auto-formata o slug enquanto digita
+      document.getElementById('input-slug').addEventListener('input', function () {
+        this.value = this.value
+          .toLowerCase()
+          .replace(/[^a-z0-9\-_]/g, '')
+          .replace(/^[-_]+/, '');
+      });
+
+      // Submit do formulário de criação
+      document.getElementById('create-form').addEventListener('submit', createLink);
+    });
+
+    function checkUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('error') === 'not_found') {
+        const slug = params.get('slug') || '';
+        showToast(`Link "/${slug}" não encontrado.`, 'error');
+        window.history.replaceState({}, '', '/');
+      }
+    }
+
+    // ─── API Calls ─────────────────────────────────────────────────────────────
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options
+      });
+      return res.json();
+    }
+
+    // ─── Carregar Links ────────────────────────────────────────────────────────
+    async function loadLinks() {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('animate-spin');
+      try {
+        const data = await apiFetch('/api/links');
+        if (data.success) {
+          allLinks = data.data;
+          renderLinks(allLinks);
+          updateStats(allLinks);
+        }
+      } catch (err) {
+        showToast('Erro ao carregar links. Verifique a conexão.', 'error');
+      } finally {
+        setTimeout(() => icon.classList.remove('animate-spin'), 500);
+      }
+    }
+
+    // ─── Renderizar Tabela ─────────────────────────────────────────────────────
+    function renderLinks(links) {
+      const tbody = document.getElementById('links-tbody');
+
+      if (links.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-16 text-gray-400">
+              <div class="flex flex-col items-center gap-3">
+                <svg class="w-12 h-12 text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+                <div>
+                  <p class="text-sm font-medium text-gray-500">Nenhum link criado ainda</p>
+                  <p class="text-xs text-gray-400 mt-1">Crie seu primeiro link curto acima</p>
+                </div>
+              </div>
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = links.map(link => {
+        const shortUrl = `${BASE_URL}/${link.slug}`;
+        const date = new Date(link.created_at).toLocaleDateString('pt-BR', {
+          day: '2-digit', month: '2-digit', year: '2-digit'
+        });
+        const redirectBadge = link.redirect === 301
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">301</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">302</span>`;
+
+        return `
+          <tr class="border-b border-gray-50 hover:bg-gray-50/50 transition group" data-id="${link.id}">
+            <td class="px-6 py-4">
+              <div class="flex items-center gap-2">
+                <a href="${shortUrl}" target="_blank"
+                  class="font-mono text-sm font-semibold text-brand-600 hover:text-brand-800 hover:underline transition">
+                  /${link.slug}
+                </a>
+                <button
+                  onclick="copyToClipboard('${shortUrl}', this)"
+                  class="opacity-0 group-hover:opacity-100 transition text-gray-400 hover:text-brand-600 p-1 rounded"
+                  title="Copiar link"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+            <td class="px-6 py-4">
+              <a href="${link.destination}" target="_blank"
+                class="truncate-url block text-sm text-gray-600 hover:text-brand-600 transition truncate"
+                title="${link.destination}">
+                ${link.destination}
+              </a>
+            </td>
+            <td class="px-4 py-4 text-center">${redirectBadge}</td>
+            <td class="px-4 py-4 text-center">
+              <span class="text-sm font-semibold text-gray-900">${link.clicks.toLocaleString('pt-BR')}</span>
+            </td>
+            <td class="px-4 py-4 text-center">
+              <span class="text-xs text-gray-500">${date}</span>
+            </td>
+            <td class="px-4 py-4 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <button
+                  onclick="openEditModal(${link.id})"
+                  class="p-1.5 text-gray-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition"
+                  title="Editar destino"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+                <button
+                  onclick="openDeleteModal(${link.id}, '${link.slug}')"
+                  class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                  title="Remover link"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    // ─── Estatísticas ──────────────────────────────────────────────────────────
+    function updateStats(links) {
+      document.getElementById('stat-total').textContent = links.length.toLocaleString('pt-BR');
+      document.getElementById('stat-clicks').textContent = links.reduce((a, l) => a + l.clicks, 0).toLocaleString('pt-BR');
+      document.getElementById('stat-301').textContent = links.filter(l => l.redirect === 301).length;
+      document.getElementById('stat-302').textContent = links.filter(l => l.redirect === 302).length;
+    }
+
+    // ─── Filtro de Busca ───────────────────────────────────────────────────────
+    function filterLinks() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      if (!q) return renderLinks(allLinks);
+      const filtered = allLinks.filter(l =>
+        l.slug.toLowerCase().includes(q) ||
+        l.destination.toLowerCase().includes(q)
+      );
+      renderLinks(filtered);
+    }
+
+    // ─── Criar Link ────────────────────────────────────────────────────────────
+    async function createLink(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-create');
+      const destination = document.getElementById('input-destination').value.trim();
+      const slug = document.getElementById('input-slug').value.trim();
+      const redirect = document.getElementById('input-redirect').value;
+
+      setLoading(btn, true, 'Criando...');
+      try {
+        const data = await apiFetch('/api/links', {
+          method: 'POST',
+          body: JSON.stringify({ destination, slug, redirect: Number(redirect) })
+        });
+
+        if (data.success) {
+          showToast(`Link /${data.data.slug} criado com sucesso!`, 'success');
+          document.getElementById('create-form').reset();
+          await loadLinks();
+        } else {
+          showToast(data.message, 'error');
+        }
+      } catch (err) {
+        showToast('Erro de conexão. Tente novamente.', 'error');
+      } finally {
+        setLoading(btn, false, 'Criar Link');
+      }
+    }
+
+    // ─── Modal de Edição ───────────────────────────────────────────────────────
+    function openEditModal(id) {
+      const link = allLinks.find(l => l.id === id);
+      if (!link) return;
+      document.getElementById('edit-id').value = link.id;
+      document.getElementById('edit-slug-display').textContent = `${BASE_URL}/${link.slug}`;
+      document.getElementById('edit-destination').value = link.destination;
+      document.getElementById('edit-redirect').value = link.redirect;
+      document.getElementById('edit-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('edit-destination').focus(), 100);
+    }
+
+    function closeEditModal() {
+      document.getElementById('edit-modal').classList.add('hidden');
+    }
+
+    async function saveEdit() {
+      const id = document.getElementById('edit-id').value;
+      const destination = document.getElementById('edit-destination').value.trim();
+      const redirect = document.getElementById('edit-redirect').value;
+      const btn = document.getElementById('btn-save-edit');
+
+      if (!destination) {
+        showToast('Informe a URL de destino.', 'error');
+        return;
+      }
+
+      setLoading(btn, true, 'Salvando...');
+      try {
+        const data = await apiFetch(`/api/links/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ destination, redirect: Number(redirect) })
+        });
+
+        if (data.success) {
+          showToast('Link atualizado com sucesso!', 'success');
+          closeEditModal();
+          await loadLinks();
+        } else {
+          showToast(data.message, 'error');
+        }
+      } catch (err) {
+        showToast('Erro de conexão. Tente novamente.', 'error');
+      } finally {
+        setLoading(btn, false, 'Salvar Alterações');
+      }
+    }
+
+    // ─── Modal de Exclusão ─────────────────────────────────────────────────────
+    function openDeleteModal(id, slug) {
+      deleteTargetId = id;
+      document.getElementById('delete-slug-display').textContent = `/${slug}`;
+      document.getElementById('delete-modal').classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      deleteTargetId = null;
+      document.getElementById('delete-modal').classList.add('hidden');
+    }
+
+    async function confirmDelete() {
+      if (!deleteTargetId) return;
+      const btn = document.getElementById('btn-confirm-delete');
+      setLoading(btn, true, 'Removendo...');
+      try {
+        const data = await apiFetch(`/api/links/${deleteTargetId}`, { method: 'DELETE' });
+        if (data.success) {
+          showToast('Link removido com sucesso.', 'success');
+          closeDeleteModal();
+          await loadLinks();
+        } else {
+          showToast(data.message, 'error');
+        }
+      } catch (err) {
+        showToast('Erro de conexão. Tente novamente.', 'error');
+      } finally {
+        setLoading(btn, false, 'Sim, remover');
+      }
+    }
+
+    // ─── Copiar para Área de Transferência ────────────────────────────────────
+    async function copyToClipboard(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+        const original = btn.innerHTML;
+        btn.innerHTML = `<svg class="w-3.5 h-3.5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>`;
+        showToast('Link copiado!', 'success');
+        setTimeout(() => { btn.innerHTML = original; }, 1500);
+      } catch {
+        showToast('Não foi possível copiar.', 'error');
+      }
+    }
+
+    // ─── Toast Notifications ───────────────────────────────────────────────────
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-green-600',
+        error:   'bg-red-600',
+        info:    'bg-brand-600'
+      };
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium max-w-sm toast-enter ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <span class="flex-1">${message}</span>
+        <button onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100 transition ml-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.replace('toast-enter', 'toast-leave');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    // ─── Loading State ─────────────────────────────────────────────────────────
+    function setLoading(btn, loading, text) {
+      btn.disabled = loading;
+      btn.textContent = text;
+      btn.classList.toggle('opacity-70', loading);
+      btn.classList.toggle('cursor-not-allowed', loading);
+    }
+
+    // ─── Fechar modais com ESC ─────────────────────────────────────────────────
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeEditModal();
+        closeDeleteModal();
+      }
+    });
+  </script>
+</body>
+</html>
